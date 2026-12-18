@@ -378,7 +378,7 @@ const smooth=t=>t*t*t*(t*(t*6-15)+10);
 const arrive=t=>smooth(Math.pow(t,0.78));
 function camNow(){const c=map.center||{};const g=k=>typeof c[k]==='function'?c[k]():c[k];
   return {center:{lat:g('lat'),lng:g('lng'),altitude:Number.isFinite(g('altitude'))?g('altitude'):lastCamera.center.altitude},range:Number.isFinite(map.range)?map.range:lastCamera.range,tilt:Number.isFinite(map.tilt)?map.tilt:lastCamera.tilt,heading:Number.isFinite(map.heading)?map.heading:lastCamera.heading,fov:Number.isFinite(map.fov)?map.fov:baseFov}}
-function applyCam(c){map.center={lat:c.center.lat,lng:c.center.lng,altitude:c.center.altitude};map.range=c.range;map.tilt=c.tilt;map.heading=(c.heading+360)%360;if(Number.isFinite(c.fov))try{map.fov=c.fov}catch(e){}if(c.mobileCameraPosition)try{map.cameraPosition=c.mobileCameraPosition}catch(e){console.warn('mobile camera position:',redact(e.message))}}
+function applyCam(c){map.center={lat:c.center.lat,lng:c.center.lng,altitude:c.center.altitude};map.range=c.range;map.tilt=c.tilt;map.heading=(c.heading+360)%360;if(Number.isFinite(c.fov))try{map.fov=c.fov}catch(e){}}
 function fly(camera,opt={}){
   if(!map)return 0;
   cancelMotion();lastCamera=camera;const epoch=motionEpoch;
@@ -423,16 +423,7 @@ function poiCamera(s){
   const up=ref.tilt-90;                                  // リンクでの見上げ角
   const D=clamp(d+6-up*0.25,17,32);                      // 立ち位置の少し後ろ。見上げが強いほど寄る
   const fit=2*Math.atan(13.2/D)*180/Math.PI+5;           // 櫓の先端まで入る縦の視野
-  // Mobile only: raise the camera target so the tower sits lower, clear of the upper cards.
-  const mobile=window.matchMedia('(max-width:700px), (pointer:coarse) and (max-height:460px)').matches;
-  const targetAltitude=ref.streetAltitude+3.25+(mobile?10.5:0);
-  const range=mobile?D*1.13:D;
-  const result={center:{lat:s.lat,lng:s.lng,altitude:targetAltitude},range,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
-  if(mobile){
-    const rad=ref.heading*Math.PI/180;
-    result.mobileCameraPosition={lat:s.lat-range*Math.cos(rad)/111320,lng:s.lng-range*Math.sin(rad)/(111320*Math.cos(s.lat*Math.PI/180)),altitude:targetAltitude};
-  }
-  return result;
+  return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude+3.25},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
 }
 function goTo(i){if(!loaded||!map)return;index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(true);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'nearest'});return fly(poiCamera(s));}
 function overviewAction(){stopTour();index=-1;$('mobileDistrict').value='';buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='どの地区にあるか、見にいこう！';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);fly(overviewCamera)}

@@ -425,8 +425,8 @@ function poiCamera(s){
   const fit=2*Math.atan(13.2/D)*180/Math.PI+5;           // 櫓の先端まで入る縦の視野
   // Mobile composition only: lift the horizontal camera's target; no change to motion, range or heading.
   const mobile=window.matchMedia('(max-width:700px),(max-height:460px) and (pointer:coarse)').matches;
-  const requested=Q.has('framing')?Number(Q.get('framing')):6;
-  const framingLift=mobile?clamp(Number.isFinite(requested)?requested:6,0,14):0;
+  const requested=Q.has('framing')?Number(Q.get('framing')):7;
+  const framingLift=mobile?clamp(Number.isFinite(requested)?requested:7,0,14):0;
   return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude+3.25+framingLift},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
 }
 function goTo(i){if(!loaded||!map)return;index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(true);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'nearest'});return fly(poiCamera(s));}

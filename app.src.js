@@ -41,7 +41,12 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.3;
 
 const camera = new THREE.PerspectiveCamera(38, stage.clientWidth / stage.clientHeight, 0.1, 900);
-const HOME = { pos: new THREE.Vector3(17, 9, 21), target: new THREE.Vector3(0, 6.2, 0) };
+// 枠の形で構図を変える。noteの埋め込みのような横長で低い枠では、櫓に寄って縦いっぱいに立たせる
+const ASPECT0 = stage.clientWidth / Math.max(1, stage.clientHeight);
+const WIDE = ASPECT0 > 1.9;
+const HOME = WIDE
+  ? { pos: new THREE.Vector3(15.2, 7.6, 19.0), target: new THREE.Vector3(0, 7.35, -0.3) }
+  : { pos: new THREE.Vector3(17, 9, 21), target: new THREE.Vector3(0, 6.2, 0) };
 camera.position.copy(HOME.pos);
 const camQ = new URLSearchParams(location.search).get('cam');
 

@@ -53,14 +53,15 @@ const customPin='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG8AAACWCAYAAADQW
 const $=id=>document.getElementById(id);
 $('cover').src=sites[4].image;
 let map=null,maps3d=null,index=-1,auto=false,timer=0,loaded=false,markers=[],pins=[],startupTimer=0,loadPromise=null;
-function pinLoop(){let lastS=0,spin=0,prev=performance.now();const tick=now=>{const dt=Math.min(100,now-prev);prev=now;spin=(spin+dt*0.012)%360;
+function pinLoop(){let level=-1;const tick=()=>{
   const r=Number.isFinite(map?.range)?map.range:1000;
-  // 遠くからでも見える大きさ、近づくと小さな目印に
-  const near=r<260;if(near!==pinLoop.near){pinLoop.near=near;markers.forEach(m=>{try{if(near)m.remove();else map.appendChild(m)}catch(e){}});lastS=-1}
-  const sc=near?0.0001:clamp(r/230,0.6,16);const big=lastS<0||Math.abs(sc-lastS)>lastS*0.02;if(big)lastS=sc;
-  pins.forEach((p,i)=>{try{if(big){p.scale=sc;p.position={lat:sites[i].lat,lng:sites[i].lng,altitude:17+sc*2.5}}p.orientation={heading:(spin+i*40)%360,tilt:PIN_TILT,roll:0}}catch(e){}});
-  if(big)markers.forEach((m,i)=>{try{m.position={lat:sites[i].lat,lng:sites[i].lng,altitude:17+sc*2.5+sc*15+6}}catch(e){}});
-  requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+  // 近く：実物大で本物の位置に立つ（Googleの3Dには細い鉄骨が写らないため）／遠く：目印として大きく
+  const lv=r<300?0:r<1500?1:r<4500?2:3;
+  if(lv!==level){level=lv;const sc=[1,3,7,14][lv];
+    pins.forEach((p,i)=>{try{p.scale=sc;p.position={lat:sites[i].lat,lng:sites[i].lng,altitude:0};p.orientation={heading:(i*37)%360,tilt:PIN_TILT,roll:0}}catch(e){}});
+    markers.forEach((m,i)=>{try{if(lv===0)m.remove();else{m.position={lat:sites[i].lat,lng:sites[i].lng,altitude:14.7*sc+12};if(!m.isConnected)map.appendChild(m)}}catch(e){}});
+  }
+  setTimeout(tick,250)};tick()}
 const overview={lat:36.412,lng:137.841,altitude:650};
 const overviewCamera={center:overview,range:7800,tilt:85,heading:287};
 const streetViews={"北部区":{"heading":125.77,"tilt":96.22,"streetAltitude":632,"streetFov":75},"東部区":{"heading":189.39,"tilt":102.16,"streetAltitude":631,"streetFov":75},"緑町区":{"heading":161.67,"tilt":105.24,"streetAltitude":617,"streetFov":60},"中部区":{"heading":332.97,"tilt":99.38,"streetAltitude":618,"streetFov":75},"川西区":{"heading":3.2,"tilt":95.8,"streetAltitude":625,"streetFov":75},"板取区":{"heading":157.2,"tilt":117.38,"streetAltitude":608,"streetFov":75},"西原区":{"heading":207.88,"tilt":106.96,"streetAltitude":598,"streetFov":60},"細野区":{"heading":215.84,"tilt":107.53,"streetAltitude":583,"streetFov":60},"南神戸区":{"heading":215.71,"tilt":100.09,"streetAltitude":604,"streetFov":75}};
@@ -142,11 +143,10 @@ function drift(camera,epoch){
 function poiCamera(s){
   const ref=streetViews[s.name],p=svPos[s.name];
   const d=Math.hypot((p.lat-s.lat)*111000,(p.lng-s.lng)*89500);
-  // 共有リンクの立ち位置から、同じ向きで櫓を見る。上は向けないので、少し下がって目の高さ・水平、縦の視野を広げて見上げる感じを出す
-  const up=ref.tilt-90;                       // リンクでの見上げ角
-  const D=clamp(Math.max(d,20+up*0.8),24,60); // 見上げが強い画角ほど少し引く
-  const fit=2*Math.atan(14.5/D)*180/Math.PI+6;  // 櫓の先端（約14.7m）が画面に入る視野
-  return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude-0.8},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(52+up*1.3,fit),55,78)};
+  const up=ref.tilt-90;                                  // リンクでの見上げ角
+  const D=clamp(d+6-up*0.25,17,32);                      // 立ち位置の少し後ろ。見上げが強いほど寄る
+  const fit=2*Math.atan(13.2/D)*180/Math.PI+5;           // 櫓の先端まで入る縦の視野
+  return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude+3},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
 }
 function goTo(i){if(!loaded||!map)return;setMountainMode(false);index=(i+sites.length)%sites.length;let s=sites[index];$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら、その向こうに北アルプス';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'nearest'});return fly(poiCamera(s));}
 function overviewAction(){stopTour();setMountainMode(false);index=-1;buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='どの地区にあるか、見にいこう！';$('photoPanel').classList.remove('open');fly(overviewCamera)}

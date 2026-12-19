@@ -21,7 +21,7 @@ function pinLoop(){let level=-1;const tick=()=>{if(!loaded)return;
   const lv=r<300?0:r<1500?1:r<4500?2:3;
   if(lv!==level){level=lv;const sc=[1,3,7,14][lv];
     pins.forEach((p,i)=>{try{p.scale=sc;p.position={lat:sites[i].lat,lng:sites[i].lng,altitude:0};p.orientation={heading:(i*37)%360,tilt:PIN_TILT,roll:0}}catch(e){}});
-    markers.forEach((m,i)=>{try{if(lv===0)m.remove();else{m.position={lat:sites[i].lat,lng:sites[i].lng,altitude:14.7*sc+12};if(!m.isConnected)map.appendChild(m)}}catch(e){}});
+    markers.forEach((m,i)=>{try{if(lv===0&&pins[i])m.remove();else{m.position={lat:sites[i].lat,lng:sites[i].lng,altitude:lv===0?18:14.7*sc+12};if(!m.isConnected)map.appendChild(m)}}catch(e){}});
   }
   setTimeout(tick,250)};tick()}
 const overview={lat:36.412,lng:137.841,altitude:650};
@@ -168,7 +168,7 @@ function fly(camera,opt={}){
   if(!map)return 0;
   cancelMotion();lastCamera=camera;const epoch=motionEpoch;
   let from;try{from=camNow()}catch(e){from=lastCamera}
-  if(!Number.isFinite(from.center.lat)){from=lastCamera}
+  if(![from.center.lat,from.center.lng,from.center.altitude,from.range,from.tilt,from.heading,from.fov].every(Number.isFinite)||from.range<=0||from.fov<=0){from={...lastCamera,fov:lastCamera.fov??baseFov}}
   const dist=Math.hypot((from.center.lat-camera.center.lat)*111000,(from.center.lng-camera.center.lng)*89500);
   const zoomRatio=Math.abs(Math.log(camera.range/from.range));
   const mobileFlight=!!camera.mobileShot&&isMobileFrame();
@@ -258,7 +258,7 @@ function nextTour(){if(!auto)return;let duration;
  if(index===sites.length-1){document.documentElement.classList.remove('shot-on');index=-2;$('mobileDistrict').value='';$('number').textContent='松川村から見える';$('title').textContent='北アルプス';$('caption').textContent='村の目線から、山を見上げる';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});duration=fly(mountainCamera);timer=setTimeout(nextTour,duration+4200);return}
  if(index===-2){index=-1;buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='9つの火の見やぐら';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);duration=fly(overviewCamera);timer=setTimeout(nextTour,duration+3200);return}
  duration=goTo(index+1)||4000;timer=setTimeout(nextTour,duration+(isMobileFrame()?7200:5500))}
-$('play').onclick=()=>{if(!loaded)return;if(auto){stopTour();return}auto=true;$('play').textContent='Ⅱ とめる';nextTour()};
+$('play').onclick=()=>{if(!loaded)return;if(auto){stopTour();return}stopTour();auto=true;$('play').textContent='Ⅱ とめる';nextTour()};
 let showLabels=false;
 $('hybrid').onclick=()=>{
   if(!map)return;
@@ -297,7 +297,7 @@ $('map').appendChild(map);try{if(Number.isFinite(map.fov))baseFov=map.fov}catch(
 const Marker=maps3d.Marker3DInteractiveElement||maps3d.MarkerInteractiveElement||maps3d.Marker3DElement||maps3d.MarkerElement;
 if(Marker){sites.forEach((s,i)=>{try{let m=new Marker({position:{lat:s.lat,lng:s.lng,altitude:80},altitudeMode:'RELATIVE_TO_GROUND',label:s.name,extruded:true});if(customEnabled)try{let image=document.createElement('img');image.src=customPin;image.width=42;image.height=56;image.alt='';image.style.width='42px';image.style.height='56px';image.style.objectFit='contain';let template=document.createElement('template');template.content.append(image);m.append(template)}catch(pinError){console.warn('custom marker:',redact(pinError.message))}m.addEventListener('gmp-click',()=>{stopTour();goTo(i)});map.appendChild(m);markers[i]=m}catch(e){console.warn('marker:',redact(e.message))}})}else $('status').textContent='地図を表示中。地区名ボタンから移動できます。';
 const Model=maps3d.Model3DInteractiveElement||maps3d.Model3DElement;
-if(Model){sites.forEach((s,i)=>{try{const p=new Model({src:pinSrc(),position:{lat:s.lat,lng:s.lng,altitude:20},altitudeMode:'RELATIVE_TO_GROUND',orientation:{heading:0,tilt:PIN_TILT,roll:0},scale:1});p.addEventListener?.('gmp-click',()=>{stopTour();goTo(i)});map.appendChild(p);pins[i]=p}catch(e){console.warn('pin:',redact(e.message))}});pinLoop()}
+if(Model){sites.forEach((s,i)=>{try{const p=new Model({src:pinSrc(),position:{lat:s.lat,lng:s.lng,altitude:20},altitudeMode:'RELATIVE_TO_GROUND',orientation:{heading:0,tilt:PIN_TILT,roll:0},scale:1});p.addEventListener?.('gmp-click',()=>{stopTour();goTo(i)});map.appendChild(p);pins[i]=p}catch(e){console.warn('pin:',redact(e.message))}})}if(markers.length||pins.length)pinLoop()
 }catch(e){key='';fail(e.message||'Google Maps 3D を開始できませんでした。')}});
 window.addEventListener('keydown',e=>{if(!loaded||['INPUT','BUTTON','A','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement.isContentEditable)return;if(e.key==='ArrowRight'){e.preventDefault();stopTour();goTo(index<0?0:index+1)}if(e.key==='ArrowLeft'){e.preventDefault();stopTour();goTo(index<0?sites.length-1:index-1)}if(e.key===' '){e.preventDefault();$('play').click()}});
 

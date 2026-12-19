@@ -270,6 +270,7 @@ button,select,a{touch-action:manipulation}
 #reelCount{position:absolute;margin:0;left:clamp(18px,6vw,96px);bottom:calc(24% - 2.4em);font-weight:900;font-size:clamp(14px,1.7vw,24px);letter-spacing:.04em;color:#fffdf4;text-shadow:0 2px 14px #132119;will-change:transform,opacity}
 #reelCount b{display:inline-block;min-width:1.1em;text-align:center;color:#d7fc4e;font-size:1.9em;line-height:1;vertical-align:-.12em;transition:transform .12s}
 #reelCount b.hit{transform:scale(1.35)}
+@media(max-width:700px){#openingPlate .strips{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}}
 @media(max-width:700px){#reelCount{left:7vw;bottom:calc(27% - 2.6em);font-size:15px}}
 @media(prefers-reduced-motion:reduce){#openingPlate .strip i,#openingPlate .strip i::after,#reelHero span{animation:none;opacity:1;transform:none;filter:none}#openingPlate .strip i::after{opacity:0}}
 </style></head><body><div id="map"></div><section id="opening" aria-label="火の見やぐらめぐり"><div id="openingPlate"><img src="ogp.jpg" alt="" fetchpriority="high"></div><h1 id="reelHero"><span>火の見やぐら</span><span class="accent">めぐり</span></h1><div id="reelSign" aria-hidden="true">長野県・松川村</div><p id="reelCount">松川村に残る <b id="reelNum">0</b> 基の火の見やぐら</p><div id="openingStatus" role="status">地図を読み込み中…</div></section>
@@ -344,8 +345,9 @@ function renderOpening(T){
   overlay.style.pointerEvents='none';
   const e=Math.pow(clamp(T/.62,0,1),2.2),fade=1-clamp((T-.16)/.46,0,1);
   plate.style.opacity=fade;$('openingStatus').style.opacity=fade;
-  plate.querySelectorAll('.strip').forEach((st,i)=>{const off=i-4;
-    st.style.transform='translateX('+(off*e*28)+'%) scale('+(1+e*(.35+Math.abs(off)*.05))+')';
+  const grid=window.matchMedia('(max-width:700px)').matches;
+  plate.querySelectorAll('.strip').forEach((st,i)=>{const off=i-4,gx=i%3-1,gy=Math.floor(i/3)-1;
+    st.style.transform=grid?('translate('+(gx*e*45)+'%,'+(gy*e*45)+'%) scale('+(1+e*.4)+')'):('translateX('+(off*e*28)+'%) scale('+(1+e*(.35+Math.abs(off)*.05))+')');
     st.style.filter=e>.01?'blur('+(e*9).toFixed(2)+'px)':'none'});
   const rc=$('reelCount');rc.style.opacity=String(p.heroOpacity);rc.style.transform=hero.style.transform||'';
   hero.style.opacity=p.heroOpacity;hero.style.visibility=p.heroOpacity<.01?'hidden':'visible';

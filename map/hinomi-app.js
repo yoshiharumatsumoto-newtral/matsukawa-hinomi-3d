@@ -136,6 +136,7 @@ function showFallback(manual=false){
 function fail(message){console.warn('3D:',redact(message));showFallback()}
 window.gm_authFailure=()=>fail('Google Maps APIの認証に失敗しました。キーの有効性・利用制限をご確認ください。ChromeのF12 → Consoleに表示される Google Maps JavaScript API error のエラー名を確認してください。APIキー自体は共有しないでください。');
 $('dismiss').onclick=()=>$('diagnostics').classList.remove('open');$('retry').onclick=()=>location.reload();
+function withDeadline(task,ms,message){let timeout;return Promise.race([task,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error(message)),ms)})]).finally(()=>clearTimeout(timeout))}
 function loadGoogle(key){return new Promise((resolve,reject)=>{const callback='hinomiGoogleReady';window[callback]=()=>{delete window[callback];resolve()};let script=document.createElement('script');script.async=true;script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&v=weekly&loading=async&callback='+callback;script.onerror=()=>reject(new Error('Google Maps JavaScript APIを取得できません。インターネット接続をご確認ください。'));document.head.appendChild(script);setTimeout(()=>reject(new Error('Google Maps APIの読み込みがタイムアウトしました。ネットワークとキーをご確認ください。')),25000)})}
 function clearAutoTimer(){clearTimeout(timer);timer=0}
 function cancelMotion(){
@@ -250,8 +251,23 @@ function poiCamera(s){
   const framingLift=mobile?clamp(Number.isFinite(requested)?requested:7,0,14):0;
   return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude+3.25+framingLift},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
 }
-function goTo(i){if(!loaded||!map)return;document.documentElement.classList.add('shot-on');index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(mobilePhotoWanted);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:reduceMotion?'auto':'smooth',block:'nearest',inline:'nearest'});if(checkActive){fillCheck();return fly(poiCamera(s),{drift:false})}return fly(poiCamera(s));}
-function overviewAction(){document.documentElement.classList.remove('shot-on');stopTour();index=-1;$('mobileDistrict').value='';buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='どの地区にあるか、見にいこう！';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);fly(overviewCamera)}
+let shotOwned=false;
+function goTo(i){if(!loaded||!map)return;shotOwned=true;document.documentElement.classList.add('shot-on');index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(mobilePhotoWanted);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:reduceMotion?'auto':'smooth',block:'nearest',inline:'nearest'});if(checkActive){fillCheck();return fly(poiCamera(s),{drift:false})}return fly(poiCamera(s));}
+let lastPortrait=innerHeight>=innerWidth,rotationTimer=0;
+window.addEventListener('resize',()=>{
+  const portrait=innerHeight>=innerWidth;
+  if(portrait===lastPortrait)return;
+  lastPortrait=portrait;clearTimeout(rotationTimer);
+  const epoch=motionEpoch;
+  rotationTimer=setTimeout(()=>{
+    if(!loaded||fallbackActive||!shotOwned||index<0||epoch!==motionEpoch||document.hidden)return;
+    if(!isMobileFrame()&&!lastCamera.mobileShot)return;
+    const wasAuto=auto;if(wasAuto)clearAutoTimer();
+    const duration=goTo(index)||0;
+    if(wasAuto&&auto)timer=setTimeout(nextTour,duration+(isMobileFrame()?7200:5500));
+  },250);
+},{passive:true});
+function overviewAction(){shotOwned=false;document.documentElement.classList.remove('shot-on');stopTour();index=-1;$('mobileDistrict').value='';buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='どの地区にあるか、見にいこう！';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);fly(overviewCamera)}
 $('overview').onclick=overviewAction;
 $('previous').onclick=()=>{stopTour();goTo(index<0?sites.length-1:index-1)}; $('next').onclick=()=>{stopTour();goTo(index<0?0:index+1)};
 function nextTour(){if(!auto)return;let duration;
@@ -271,7 +287,7 @@ function syncFull(){const full=!!document.fullscreenElement;$('full').textConten
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen?.();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(window.self!==window.top)window.open(location.href,'_blank','noopener');else $('status').textContent='スマホのブラウザーでは、この画面が最大です'}catch(e){if(window.self!==window.top)window.open(location.href,'_blank','noopener');else $('status').textContent='スマホのブラウザーでは、この画面が最大です'}syncFull()};
 document.addEventListener('fullscreenchange',syncFull);
 $('connectForm').addEventListener('submit',async e=>{e.preventDefault();if(loadPromise){location.reload();return}let key=$('key').value.trim();if(!key)return;const customEnabled=$('useCustomPin').checked;$('key').value='';$('connect').disabled=true;$('connect').textContent='Google Maps APIに接続中…';$('error').textContent='';
-try{loadPromise=loadGoogle(key);await loadPromise;key='';if(fallbackActive)return;maps3d=await google.maps.importLibrary('maps3d');if(fallbackActive)return;const {Map3DElement}=maps3d;if(!Map3DElement)throw Error('このAPIキーまたは環境では3D Mapsが利用できません。');
+try{loadPromise=loadGoogle(key);await loadPromise;key='';if(fallbackActive)return;maps3d=await withDeadline(google.maps.importLibrary('maps3d'),25000,'3Dライブラリの読み込みがタイムアウトしました。');if(fallbackActive)return;const {Map3DElement}=maps3d;if(!Map3DElement)throw Error('このAPIキーまたは環境では3D Mapsが利用できません。');
 try{}catch(e){}
 const introFrom={center:{lat:overview.lat-0.013,lng:overview.lng+0.026,altitude:overview.altitude},range:15500,tilt:35,heading:320};
 map=new Map3DElement({center:introFrom.center,range:introFrom.range,tilt:introFrom.tilt,heading:introFrom.heading,mode:'SATELLITE',maxTilt:90});
@@ -292,7 +308,7 @@ openingTimer=setTimeout(runIntro,reviewMobile?2400:2800);
 map.addEventListener('gmp-steadychange',e=>{
   if(e.isSteady===true&&!firstSteady){firstSteady=true;clearTimeout(startupTimer);$('status').textContent='';runIntro()}
 });
-map.addEventListener('pointerdown',()=>{if(auto||motionFrame||motionEndListener)stopTour()});map.addEventListener('wheel',()=>{if(auto||motionFrame||motionEndListener)stopTour()},{passive:true});
+map.addEventListener('pointerdown',()=>{shotOwned=false;if(auto||timer||motionFrame||motionEndListener)stopTour()});map.addEventListener('wheel',()=>{shotOwned=false;if(auto||timer||motionFrame||motionEndListener)stopTour()},{passive:true});
 $('map').appendChild(map);try{if(Number.isFinite(map.fov))baseFov=map.fov}catch(e){}$('intro').classList.add('hide');$('stage').classList.add('opening-ui','ready');$('status').textContent='Google Maps 3D · 地形を読み込み中';if(fallbackActive){try{map?.remove()}catch(e){}return}loaded=true;startupTimer=setTimeout(()=>{if(!firstSteady)fail('3D地図の読み込みがタイムアウトしました。')},35000);
 const Marker=maps3d.Marker3DInteractiveElement||maps3d.MarkerInteractiveElement||maps3d.Marker3DElement||maps3d.MarkerElement;
 if(Marker){sites.forEach((s,i)=>{try{let m=new Marker({position:{lat:s.lat,lng:s.lng,altitude:80},altitudeMode:'RELATIVE_TO_GROUND',label:s.name,extruded:true});if(customEnabled)try{let image=document.createElement('img');image.src=customPin;image.width=42;image.height=56;image.alt='';image.style.width='42px';image.style.height='56px';image.style.objectFit='contain';let template=document.createElement('template');template.content.append(image);m.append(template)}catch(pinError){console.warn('custom marker:',redact(pinError.message))}m.addEventListener('gmp-click',()=>{stopTour();goTo(i)});map.appendChild(m);markers[i]=m}catch(e){console.warn('marker:',redact(e.message))}})}else $('status').textContent='地図を表示中。地区名ボタンから移動できます。';
@@ -301,6 +317,6 @@ if(Model){sites.forEach((s,i)=>{try{const p=new Model({src:pinSrc(),position:{la
 }catch(e){key='';fail(e.message||'Google Maps 3D を開始できませんでした。')}});
 window.addEventListener('keydown',e=>{if(!loaded||['INPUT','BUTTON','A','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement.isContentEditable)return;if(e.key==='ArrowRight'){e.preventDefault();stopTour();goTo(index<0?0:index+1)}if(e.key==='ArrowLeft'){e.preventDefault();stopTour();goTo(index<0?sites.length-1:index-1)}if(e.key===' '){e.preventDefault();$('play').click()}});
 
-(async()=>{if(Q.has('photos')){showFallback(true);return}if(new URLSearchParams(location.search).has('openingOnly')){document.getElementById('openingStatus').textContent='タップしてもう一度見る';document.getElementById('opening').addEventListener('click',()=>location.reload());return}let k;try{const response=await fetch('./maps-config.json',{cache:'no-store'});if(!response.ok)throw Error('config unavailable');const cfg=await response.json();if(cfg.enabled!==true||typeof cfg.apiKey!=='string'||!/^AIza[\w-]{35}$/.test(cfg.apiKey)){showFallback();return}k=cfg.apiKey}catch(e){showFallback();return}const intro=$('intro');intro.querySelector('form').style.visibility='hidden';
+(async()=>{if(Q.has('photos')){showFallback(true);return}if(new URLSearchParams(location.search).has('openingOnly')){document.getElementById('openingStatus').textContent='タップしてもう一度見る';document.getElementById('opening').addEventListener('click',()=>location.reload());return}let k;try{const controller=new AbortController();const cfg=await withDeadline((async()=>{const response=await fetch('./maps-config.json',{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('config unavailable');return response.json()})(),12000,'地図設定の読み込みがタイムアウトしました。').finally(()=>controller.abort());if(cfg.enabled!==true||typeof cfg.apiKey!=='string'||!/^AIza[\w-]{35}$/.test(cfg.apiKey)){showFallback();return}k=cfg.apiKey}catch(e){showFallback();return}const intro=$('intro');intro.querySelector('form').style.visibility='hidden';
  intro.querySelector('.help')?.remove();intro.querySelectorAll('.help').forEach(e=>e.remove());
  $('key').value=k;$('connectForm').requestSubmit();})();

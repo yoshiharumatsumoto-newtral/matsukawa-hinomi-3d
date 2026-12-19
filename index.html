@@ -25,6 +25,13 @@
   #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 3; pointer-events: none; transition: opacity .4s; }
   #loading div { width: 28px; height: 28px; border: 3px solid rgba(0,0,0,.15); border-top-color: #555; border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #viewerFallback[hidden]{display:none}
+  #viewerFallback{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#e9e8e0e8;padding:12px;box-sizing:border-box;font:600 14px/1.55 system-ui,sans-serif;color:#20332a;overflow:auto}
+  #viewerFallback .notice{background:#fffdf4;border:1px solid #20332a;border-radius:12px;max-width:360px;width:100%;box-sizing:border-box;padding:16px;text-align:center}
+  #viewerFallback p{margin:0 0 12px}
+  #viewerFallback a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 8px;box-sizing:border-box;border:1px solid #20332a;border-radius:7px;background:#d7ff40;color:#20332a;text-decoration:none}
+  #viewerFallback a:focus-visible{outline:3px solid #20332a;outline-offset:3px}
+  @media(max-height:300px){#viewerFallback .notice{padding:10px}#viewerFallback p{margin-bottom:6px}}
 </style>
 </head>
 <body>
@@ -40,6 +47,25 @@
   </button>
 </div>
 
-<script type="module" src="app.js?v=2"></script>
+<section id="viewerFallback" hidden aria-label="3D観察室のご案内"><div class="notice"><p id="viewerMessage" role="status">3D模型を表示できませんでした。</p><a href="./map/?photos" target="_blank" rel="noopener">9基の火の見やぐらを写真で見る ↗</a></div></section>
+<script>
+(()=>{
+ const notice=document.getElementById('viewerFallback'),loading=document.getElementById('loading'),stage=document.getElementById('stage');
+ const message=document.getElementById('viewerMessage');
+ const show=(text)=>{message.textContent=text;notice.hidden=false};
+ const failed=()=>show('この端末では3D模型を表示できませんでした。実際の写真で9か所をめぐれます。');
+ const ready=()=>loading.style.opacity==='0';
+ const timeout=setTimeout(()=>{if(!ready())show('3D模型の読み込みに時間がかかっています。写真でもめぐれます。')},25000);
+ new MutationObserver(()=>{
+   if(ready()){clearTimeout(timeout);notice.hidden=true}
+   else if(loading.querySelector('p')){clearTimeout(timeout);failed()}
+ }).observe(loading,{attributes:true,attributeFilter:['style'],childList:true,subtree:true});
+ window.addEventListener('error',e=>{
+   if(e.target?.id==='viewerScript'||(/app\.js(?:[?#]|$)/.test(e.filename||'')&&!ready())){clearTimeout(timeout);failed()}
+ },true);
+ stage.addEventListener('webglcontextlost',()=>{clearTimeout(timeout);failed()},true);
+})();
+</script>
+<script id="viewerScript" type="module" src="app.js?v=2"></script>
 </body>
 </html>

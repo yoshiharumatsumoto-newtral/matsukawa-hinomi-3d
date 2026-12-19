@@ -610,7 +610,7 @@ if(Model){sites.forEach((s,i)=>{try{const p=new Model({src:pinSrc(),position:{la
 }catch(e){key='';fail(e.message||'Google Maps 3D を開始できませんでした。')}});
 window.addEventListener('keydown',e=>{if(!loaded||['INPUT','BUTTON','A'].includes(document.activeElement.tagName))return;if(e.key==='ArrowRight'){stopTour();goTo(index+1)}if(e.key==='ArrowLeft'){stopTour();goTo(index<0?sites.length-1:index-1)}if(e.key===' '){e.preventDefault();$('play').click()}});
 
-(()=>{if(Q.has('photos')){showFallback(true);return}if(new URLSearchParams(location.search).has('openingOnly')){document.getElementById('openingStatus').textContent='タップしてもう一度見る';document.getElementById('opening').addEventListener('click',()=>location.reload());return}const k='AIzaSyCtTRwBovcxgyR103d20yz163BpGYQfLZI';const intro=$('intro');intro.querySelector('form').style.visibility='hidden';
+(async()=>{if(Q.has('photos')){showFallback(true);return}if(new URLSearchParams(location.search).has('openingOnly')){document.getElementById('openingStatus').textContent='タップしてもう一度見る';document.getElementById('opening').addEventListener('click',()=>location.reload());return}let k='AIzaSyCtTRwBovcxgyR103d20yz163BpGYQfLZI';if(Q.has('production')){try{const response=await fetch('./maps-config.json',{cache:'no-store'});if(!response.ok)throw Error('config unavailable');const cfg=await response.json();if(cfg.enabled!==true||typeof cfg.apiKey!=='string'||!/^AIza[\w-]{35}$/.test(cfg.apiKey)){showFallback();return}k=cfg.apiKey}catch(e){showFallback();return}}const intro=$('intro');intro.querySelector('form').style.visibility='hidden';
  intro.querySelector('.help')?.remove();intro.querySelectorAll('.help').forEach(e=>e.remove());
  $('key').value=k;$('connectForm').requestSubmit();})();
 </script></body></html>

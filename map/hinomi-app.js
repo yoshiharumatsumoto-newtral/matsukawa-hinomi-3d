@@ -113,14 +113,15 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(alignMobileRail).obser
 window.addEventListener('resize',alignMobileRail,{passive:true});
 
 function toggleMobileMenu(open){$('stage').classList.toggle('mobile-menu-open',open);$('mobileMenu').setAttribute('aria-expanded',String(open))}
-function toggleMobilePhoto(open){$('stage').classList.toggle('mobile-photo-open',open);$('mobilePhoto').textContent=open?'写真を閉じる':'写真を見る'}
+let mobilePhotoWanted=true;
+function toggleMobilePhoto(open){$('stage').classList.toggle('mobile-photo-open',open);$('mobilePhoto').textContent=open?'写真を閉じる':'写真を見る';$('mobilePhoto').setAttribute('aria-expanded',String(open))}
 $('mobileMenu').onclick=()=>toggleMobileMenu(!$('stage').classList.contains('mobile-menu-open'));
 $('mobileOverview').onclick=()=>{overviewAction();toggleMobileMenu(false)};
-$('mobilePhoto').onclick=()=>{const open=!$('stage').classList.contains('mobile-photo-open');if(open)stopTour();toggleMobilePhoto(open);toggleMobileMenu(false)};
-$('mobileClosePhoto').onclick=()=>toggleMobilePhoto(false);
+$('mobilePhoto').onclick=()=>{const open=!$('stage').classList.contains('mobile-photo-open');if(open)stopTour();mobilePhotoWanted=open;toggleMobilePhoto(open);toggleMobileMenu(false)};
+$('mobileClosePhoto').onclick=()=>{mobilePhotoWanted=false;toggleMobilePhoto(false)};
 $('mapControls').addEventListener('click',e=>{if(e.target.closest('button,a'))toggleMobileMenu(false)});
 $('map').addEventListener('pointerdown',()=>{toggleMobileMenu(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){toggleMobileMenu(false);toggleMobilePhoto(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('stage').classList.contains('mobile-menu-open')){toggleMobileMenu(false);$('mobileMenu').focus()}});
 function syncMobilePlay(){const on=$('play').textContent.includes('とめる');$('play').setAttribute('aria-pressed',String(on));$('play').setAttribute('aria-label',on?'巡回をとめる':'9か所をめぐる')}
 new MutationObserver(syncMobilePlay).observe($('play'),{childList:true,characterData:true,subtree:true});
 function redact(s){return String(s??'').replace(/AIza[0-9A-Za-z_-]+/g,'[APIキー非表示]').replace(/([?&]key=)[^&\s]+/gi,'$1[非表示]')}
@@ -170,10 +171,11 @@ function fly(camera,opt={}){
   if(!Number.isFinite(from.center.lat)){from=lastCamera}
   const dist=Math.hypot((from.center.lat-camera.center.lat)*111000,(from.center.lng-camera.center.lng)*89500);
   const zoomRatio=Math.abs(Math.log(camera.range/from.range));
-  const T=reduceMotion?900:(opt.duration||Math.round(clamp(1700+dist*0.3+zoomRatio*420,1900,5000)));
+  const mobileFlight=!!camera.mobileShot&&isMobileFrame();
+  const T=reduceMotion?900:(opt.duration||Math.round(mobileFlight?clamp(2200+dist*.38+zoomRatio*460,2400,5800):clamp(1700+dist*0.3+zoomRatio*420,1900,5000)));
   // 遠い移動ほど一度ふわっと上がり、少し見下ろしてから降りる
-  const lift=opt.lift??clamp(dist*0.38,0,2600);
-  const dip=opt.dip??clamp(dist/140,0,24);
+  const lift=opt.lift??(mobileFlight?clamp(dist*.22,0,1700):clamp(dist*.38,0,2600));
+  const dip=opt.dip??(mobileFlight?clamp(dist/205,0,16):clamp(dist/140,0,24));
   const dh=angle(from.heading,camera.heading);
   const t0=performance.now();
   const step=now=>{
@@ -196,11 +198,11 @@ function fly(camera,opt={}){
 // 到着後はゆっくり回り込み続ける（止まった絵にしない）
 function drift(camera,epoch){
   if(camera.mobileShot){
-    const t0=performance.now(),dur=18000,from=camera.fov,to=camera.fov*0.965;
+    const t0=performance.now(),dur=14000,from=camera.fov,to=camera.fov*0.965;
     const step=now=>{if(epoch!==motionEpoch)return;const k=clamp((now-t0)/dur,0,1),e=1-Math.pow(1-k,2.2);
-      const sway=Math.sin((now-t0)/21000*Math.PI*2)*0.5*smooth(clamp((now-t0)/2500,0,1));
+      const sway=.45*smooth(clamp((now-t0)/14000,0,1));
       try{map.fov=mix(from,to,e);map.heading=(camera.heading+sway*0.4+360)%360}catch(e){return}
-      motionFrame=requestAnimationFrame(step)};
+      motionFrame=k<1?requestAnimationFrame(step):0};
     motionFrame=requestAnimationFrame(step);return;
   }
   const t0=performance.now(),amp=camera.range<400?6:6,period=camera.range<400?18000:30000;
@@ -248,14 +250,14 @@ function poiCamera(s){
   const framingLift=mobile?clamp(Number.isFinite(requested)?requested:7,0,14):0;
   return {center:{lat:s.lat,lng:s.lng,altitude:ref.streetAltitude+3.25+framingLift},range:D,tilt:90,heading:ref.heading,fov:clamp(Math.max(fit,58+up*0.8),58,78)};
 }
-function goTo(i){if(!loaded||!map)return;document.documentElement.classList.add('shot-on');index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(true);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'nearest'});if(checkActive){fillCheck();return fly(poiCamera(s),{drift:false})}return fly(poiCamera(s));}
+function goTo(i){if(!loaded||!map)return;document.documentElement.classList.add('shot-on');index=(i+sites.length)%sites.length;let s=sites[index];$('mobilePhoto').disabled=false;toggleMobilePhoto(mobilePhotoWanted);$('mobileDistrict').value=String(index);$('number').textContent=String(index+1).padStart(2,'0')+' / 09';$('title').textContent=s.name;$('caption').textContent='火の見やぐら';$('photo').src=s.image;$('photo').alt=s.name+'の火の見櫓';$('googleLink').href=s.url;$('photoPanel').classList.add('open');buttonList.forEach((b,j)=>{b.classList.toggle('on',j===index);b.setAttribute('aria-pressed',String(j===index))});buttonList[index].scrollIntoView?.({behavior:reduceMotion?'auto':'smooth',block:'nearest',inline:'nearest'});if(checkActive){fillCheck();return fly(poiCamera(s),{drift:false})}return fly(poiCamera(s));}
 function overviewAction(){document.documentElement.classList.remove('shot-on');stopTour();index=-1;$('mobileDistrict').value='';buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='どの地区にあるか、見にいこう！';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);fly(overviewCamera)}
 $('overview').onclick=overviewAction;
-$('previous').onclick=()=>{stopTour();goTo(index-1)}; $('next').onclick=()=>{stopTour();goTo(index+1)};
+$('previous').onclick=()=>{stopTour();goTo(index<0?sites.length-1:index-1)}; $('next').onclick=()=>{stopTour();goTo(index<0?0:index+1)};
 function nextTour(){if(!auto)return;let duration;
  if(index===sites.length-1){document.documentElement.classList.remove('shot-on');index=-2;$('mobileDistrict').value='';$('number').textContent='松川村から見える';$('title').textContent='北アルプス';$('caption').textContent='村の目線から、山を見上げる';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});duration=fly(mountainCamera);timer=setTimeout(nextTour,duration+4200);return}
  if(index===-2){index=-1;buttonList.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});$('number').textContent='長野県・北安曇郡';$('title').textContent='松川村';$('caption').textContent='9つの火の見やぐら';$('photoPanel').classList.remove('open');$('mobilePhoto').disabled=true;toggleMobilePhoto(false);duration=fly(overviewCamera);timer=setTimeout(nextTour,duration+3200);return}
- duration=goTo(index+1)||4000;timer=setTimeout(nextTour,duration+5500)}
+ duration=goTo(index+1)||4000;timer=setTimeout(nextTour,duration+(isMobileFrame()?7200:5500))}
 $('play').onclick=()=>{if(!loaded)return;if(auto){stopTour();return}auto=true;$('play').textContent='Ⅱ とめる';nextTour()};
 let showLabels=false;
 $('hybrid').onclick=()=>{
@@ -298,7 +300,7 @@ if(Marker){sites.forEach((s,i)=>{try{let m=new Marker({position:{lat:s.lat,lng:s
 const Model=maps3d.Model3DInteractiveElement||maps3d.Model3DElement;
 if(Model){sites.forEach((s,i)=>{try{const p=new Model({src:pinSrc(),position:{lat:s.lat,lng:s.lng,altitude:20},altitudeMode:'RELATIVE_TO_GROUND',orientation:{heading:0,tilt:PIN_TILT,roll:0},scale:1});p.addEventListener?.('gmp-click',()=>{stopTour();goTo(i)});map.appendChild(p);pins.push(p)}catch(e){console.warn('pin:',redact(e.message))}});pinLoop()}
 }catch(e){key='';fail(e.message||'Google Maps 3D を開始できませんでした。')}});
-window.addEventListener('keydown',e=>{if(!loaded||['INPUT','BUTTON','A'].includes(document.activeElement.tagName))return;if(e.key==='ArrowRight'){stopTour();goTo(index+1)}if(e.key==='ArrowLeft'){stopTour();goTo(index<0?sites.length-1:index-1)}if(e.key===' '){e.preventDefault();$('play').click()}});
+window.addEventListener('keydown',e=>{if(!loaded||['INPUT','BUTTON','A','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement.isContentEditable)return;if(e.key==='ArrowRight'){e.preventDefault();stopTour();goTo(index<0?0:index+1)}if(e.key==='ArrowLeft'){e.preventDefault();stopTour();goTo(index<0?sites.length-1:index-1)}if(e.key===' '){e.preventDefault();$('play').click()}});
 
 (async()=>{if(Q.has('photos')){showFallback(true);return}if(new URLSearchParams(location.search).has('openingOnly')){document.getElementById('openingStatus').textContent='タップしてもう一度見る';document.getElementById('opening').addEventListener('click',()=>location.reload());return}let k;try{const response=await fetch('./maps-config.json',{cache:'no-store'});if(!response.ok)throw Error('config unavailable');const cfg=await response.json();if(cfg.enabled!==true||typeof cfg.apiKey!=='string'||!/^AIza[\w-]{35}$/.test(cfg.apiKey)){showFallback();return}k=cfg.apiKey}catch(e){showFallback();return}const intro=$('intro');intro.querySelector('form').style.visibility='hidden';
  intro.querySelector('.help')?.remove();intro.querySelectorAll('.help').forEach(e=>e.remove());

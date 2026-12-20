@@ -290,7 +290,7 @@ $('connectForm').addEventListener('submit',async e=>{e.preventDefault();if(loadP
 try{loadPromise=loadGoogle(key);await loadPromise;key='';if(fallbackActive)return;maps3d=await withDeadline(google.maps.importLibrary('maps3d'),25000,'3Dライブラリの読み込みがタイムアウトしました。');if(fallbackActive)return;const {Map3DElement}=maps3d;if(!Map3DElement)throw Error('このAPIキーまたは環境では3D Mapsが利用できません。');
 try{}catch(e){}
 const introFrom={center:{lat:overview.lat-0.013,lng:overview.lng+0.026,altitude:overview.altitude},range:15500,tilt:35,heading:320};
-map=new Map3DElement({center:introFrom.center,range:introFrom.range,tilt:introFrom.tilt,heading:introFrom.heading,mode:'SATELLITE',maxTilt:90});
+map=new Map3DElement({center:introFrom.center,range:introFrom.range,tilt:introFrom.tilt,heading:introFrom.heading,mode:'SATELLITE',maxTilt:90});if(document.documentElement.classList.contains('film'))try{map.defaultUIHidden=true}catch(e){}
 map.addEventListener('gmp-error',()=>fail('Google 3D地図の初期化に失敗しました。キーの利用制限・WebGL・対応地域を確認してください。'));
 let firstSteady=false,introDone=false;
 const runIntro=()=>{
